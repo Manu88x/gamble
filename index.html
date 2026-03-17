@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Day Guess Wager Game</title>
+
+    <link rel="icon" type="image/png" href="image/calender.webp">
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #121212;
+            color: #eee;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+        }
+
+        .card {
+            background: #1e1e1e;
+            padding: 40px;
+            border-radius: 20px;
+            width: 380px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+            text-align: center;
+        }
+
+        h1 {
+            margin-bottom: 25px;
+            color: #ffcc00;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 12px;
+            border: 1px solid #555;
+            background: #2c2c2c;
+            color: #eee;
+            font-size: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #ffcc00;
+            color: #1e1e1e;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: #e6b800;
+        }
+
+        .result {
+            margin-top: 20px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #ffcc00;
+            white-space: pre-line;
+        }
+
+        .balances {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>📅 Day Guess Game</h1>
+
+    <!-- Date -->
+    <input type="number" id="day" placeholder="Day (1-31)">
+    <input type="number" id="month" placeholder="Month (1-12)">
+    <input type="number" id="year" placeholder="Year (e.g. 2026)">
+
+    <!-- Player 1 -->
+    <input type="text" id="p1Guess" placeholder="Player 1 guess (Monday)">
+    <input type="number" id="p1Bet" placeholder="Player 1 wager (∞)">
+
+    <!-- Player 2 -->
+    <input type="text" id="p2Guess" placeholder="Player 2 guess (Friday)">
+    <input type="number" id="p2Bet" placeholder="Player 2 wager (∞)">
+
+    <button onclick="playGame()">Play</button>
+
+    <div class="result" id="result"></div>
+    <div class="balances" id="balances"></div>
+</div>
+
+<script>
+    let player1Balance = 1000;
+    let player2Balance = 1000;
+
+    const days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+    function isLeapYear(year) {
+        return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+    }
+
+    function getCenturyCode(year) {
+        let C = Math.floor(year / 100);
+        return (C % 4) * 5 % 7;
+    }
+
+    function getYearCode(year) {
+        let lastTwo = year % 100;
+        return (lastTwo + Math.floor(lastTwo / 4)) % 7;
+    }
+
+    function getMonthCode(month, leap) {
+        let normal = [6,2,2,5,0,3,5,1,4,6,2,4];
+        let leapYear = [5,1,2,5,0,3,5,1,4,6,2,4];
+        return leap ? leapYear[month-1] : normal[month-1];
+    }
+
+    function playGame() {
+        const result = document.getElementById("result");
+        const balances = document.getElementById("balances");
+
+        let day = Number(document.getElementById("day").value);
+        let month = Number(document.getElementById("month").value);
+        let year = Number(document.getElementById("year").value);
+
+        let p1Guess = document.getElementById("p1Guess").value.trim();
+        let p2Guess = document.getElementById("p2Guess").value.trim();
+        let p1Bet = Number(document.getElementById("p1Bet").value);
+        let p2Bet = Number(document.getElementById("p2Bet").value);
+
+        if (!day || !month || !year || !p1Guess || !p2Guess || !p1Bet || !p2Bet) {
+            result.textContent = "Please fill all fields";
+            return;
+        }
+
+        let leap = isLeapYear(year);
+        let realCode = (day + getMonthCode(month, leap) + getYearCode(year) + getCenturyCode(year)) % 7;
+        let realDay = days[realCode];
+
+        let g1 = days.indexOf(formatDay(p1Guess));
+        let g2 = days.indexOf(formatDay(p2Guess));
+
+        if (g1 === -1 || g2 === -1) {
+            result.textContent = "Invalid day name entered";
+            return;
+        }
+
+        // 🔄 AUTO-REFILL (prevents negative)
+        if (p1Bet > player1Balance) player1Balance = p1Bet;
+        if (p2Bet > player2Balance) player2Balance = p2Bet;
+
+        let d1 = Math.min(Math.abs(realCode - g1), 7 - Math.abs(realCode - g1));
+        let d2 = Math.min(Math.abs(realCode - g2), 7 - Math.abs(realCode - g2));
+
+        let message = `Actual Day: ${realDay}\n`;
+
+        if (g1 === realCode && g2 !== realCode) {
+            player1Balance += p2Bet;
+            player2Balance -= p2Bet;
+            message += "Player 1 wins 🎉";
+        } 
+        else if (g2 === realCode && g1 !== realCode) {
+            player2Balance += p1Bet;
+            player1Balance -= p1Bet;
+            message += "Player 2 wins 🎉";
+        } 
+        else if (d1 < d2) {
+            player1Balance += p2Bet;
+            player2Balance -= p2Bet;
+            message += "Player 1 was closer 🏆";
+        } 
+        else if (d2 < d1) {
+            player2Balance += p1Bet;
+            player1Balance -= p1Bet;
+            message += "Player 2 was closer 🏆";
+        } 
+        else {
+            message += "It's a draw 🤝";
+        }
+
+        balances.textContent =
+            `Player 1: ${player1Balance} coins | Player 2: ${player2Balance} coins`;
+
+        result.textContent = message;
+    }
+
+    function formatDay(word) {
+        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    }
+</script>
+
+</body>
+</html>
